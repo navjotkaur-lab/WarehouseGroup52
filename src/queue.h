@@ -25,9 +25,9 @@ typedef struct {
 
 void init_queue (OrderQueue * q);
 
-int insert_item(Order * item, OrderQueue * q);
+int insert_to_queue(Order * item, OrderQueue * q);
 
-int remove_item(Order ** item, OrderQueue * q);
+int remove_from_queue(Order ** item, OrderQueue * q);
 
 
 #endif

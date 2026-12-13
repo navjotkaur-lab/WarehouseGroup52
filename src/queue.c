@@ -8,14 +8,14 @@ void init_queue (OrderQueue * q){
     q->removePointer = 0;
 }
 
-int insert_item(Order * item, OrderQueue * q)
+int insert_to_queue(Order * item, OrderQueue * q)
 {
 	q->queue[q->insertPointer] = item;
 	q->insertPointer = (q->insertPointer + 1) % MAX_QUEUE_CAPACITY;
 	return 0;
 }
 
-int remove_item(Order ** item, OrderQueue * q)
+int remove_from_queue(Order ** item, OrderQueue * q)
 {
 	*item = q->queue[q->removePointer];
 	q->removePointer = (q->removePointer + 1) % MAX_QUEUE_CAPACITY;

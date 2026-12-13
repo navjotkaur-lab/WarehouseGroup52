@@ -12,21 +12,24 @@ OrderQueue packing_queue;
 
 //NOTE: Maybe move these functions to another file??? (think about organizing files later)
 
+//NOTE: Remember to update Stage of the order
+
 //Order receivers (producers)
-void receivers(){
+void *receiver(void *param){
     
     Order * current_order;
     
     while (true){
-        // todo -> gets an incoming orders from another process
+        // todo() -> gets an incoming orders from another process
+
+        //todo() -> Validate order
 
         // PUTTING ORDER into pending order queue (producer)
 
         sem_wait(&pending_orders_queue.full);
 		pthread_mutex_lock(&pending_orders_queue.mutex);
 
-        insert_item(current_order, &pending_orders_queue);
-        // todo -> log
+        insert_to_queue(current_order, &pending_orders_queue);
 
         pthread_mutex_unlock(&pending_orders_queue.mutex);
 		sem_post(&pending_orders_queue.empty);
@@ -36,7 +39,7 @@ void receivers(){
 }
 
 // Picker robots (consumers/producers)
-void picker(){
+void *picker(void *param){
     Order * current_order;
     
     while (true){
@@ -45,31 +48,32 @@ void picker(){
         pthread_mutex_lock(&pending_orders_queue.mutex);
 
         // current order now stores the order that is going to the packing queue
-        remove_item(&current_order, &pending_orders_queue);
+        remove_from_queue(&current_order, &pending_orders_queue);
 
         pthread_mutex_unlock(&pending_orders_queue.mutex);
         sem_post(&pending_orders_queue.full);
 
 
+        // todo()-> decrement_inventory
+
          // Should sleep be inside or outside the mutex???
-        sleep(1); // todo -> random duration from 1 to 3
+         // Outside
+        sleep((rand() % 3) + 1); //random duration from 1 to 3
 
 
         // PUTTING ORDER into packing queue (producer)
         sem_wait(&packing_queue.full);
 		pthread_mutex_lock(&packing_queue.mutex);
 
-        insert_item(current_order, &packing_queue);
-        // todo -> log
+        insert_to_queue(current_order, &packing_queue);
 
         pthread_mutex_unlock(&packing_queue.mutex);
 		sem_post(&packing_queue.empty);
-        
     }
 }
 
 // Packers (consumers)
-void packers(){
+void *packer(void *param){
      Order * current_order;
     
     while (true){
@@ -78,23 +82,55 @@ void packers(){
         pthread_mutex_lock(&packing_queue.mutex);
 
         // current order now stores the order that is going to the packing queue
-        remove_item(&current_order, &packing_queue);
+        remove_from_queue(&current_order, &packing_queue);
 
         pthread_mutex_unlock(&packing_queue.mutex);
         sem_post(&packing_queue.full);
 
-        
+
         // Should sleep be inside or outside the mutex???
-        sleep(1); // todo -> random duration from 1 to 3
+        sleep((rand() % 3) + 1); //random duration from 1 to 3
     }
 }
 
 int main(int argc, char *argv[]){
+    // First argv is receiver thread pool size
+    // Second argv is picker thread pool size
+    // Third argv is packers thread pool size
+
+    if (argc != 4){
+        //todo() -> Error reporting (perror?)
+
+        return -1;
+    }
+
+    int receiverThreads = atoi(argv[1]);
+    int pickerThreads = atoi(argv[2]);
+    int packerThreads = atoi(argv[3]);
+
+    // Uncomment for "full ramdomness"
+    //srand(time(0));
 
     init_queue(&pending_orders_queue);
     init_queue(&packing_queue);
 
-    //todo -> Create threads
+    //Create threads
+
+    pthread_t pid, cid;
+
+	for(int i = 0; i < receiverThreads; i++){
+		pthread_create(&pid,NULL,&receiver,NULL);
+	}
+
+	for(int j = 0; j < pickerThreads; j++){
+		pthread_create(&cid,NULL,&picker,NULL);
+	}
+
+    for(int k = 0; k < packerThreads; j++){
+		pthread_create(&cid,NULL,&packer,NULL);
+	}
+
+    // Wait for threads?
 
     return 0;
 }
