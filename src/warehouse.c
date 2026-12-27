@@ -2,6 +2,7 @@
 #include "inventory.h"
 #include "queue.h"
 #include <pthread.h>
+#include "ipc.h"
 
 #define QUEUE_SIZE 10
 
@@ -20,7 +21,7 @@ void *receiver(void *param){
     Order * current_order;
     
     while (true){
-        // todo() -> gets an incoming orders from another process
+        // todo() -> gets an incoming orders from order.sh
 
         //todo() -> Validate order
 
@@ -93,13 +94,40 @@ void *packer(void *param){
     }
 }
 
+// This thread is responsible for getting restock requests from the IPC that comes from the suppliers
+void *restock_inventory (void *param){
+    mqd_t mq = mq_open(RESTOCK_QUEUE_NAME, O_RDONLY);
+
+    if (mq == (mqd_t)-1) {
+        //todo() -> handle errors
+        perror("mq_open");
+    }
+
+    while (true){
+        RestockShipment restock;
+        if (receive_restock(mq, &shipment)==-1){
+            perror("mq_receive"); //Should this actually be an error?
+            continue;
+        }
+
+        //todo() -> restock
+    }
+
+    if (mq_close(mq) == -1) {
+        perror("mq_close");
+        return -1;
+    }
+}
+
 int main(int argc, char *argv[]){
     // First argv is receiver thread pool size
     // Second argv is picker thread pool size
     // Third argv is packers thread pool size
 
     if (argc != 4){
-        //todo() -> Error reporting (perror?)
+
+        // todo()-> handle errors as specified in the doc
+        perror("Wrong number of arguments");
 
         return -1;
     }
@@ -116,22 +144,24 @@ int main(int argc, char *argv[]){
 
     //Create threads
 
-    pthread_t pid, cid;
+    pthread_t pid;
 
 	for(int i = 0; i < receiverThreads; i++){
 		pthread_create(&pid,NULL,&receiver,NULL);
 	}
 
 	for(int j = 0; j < pickerThreads; j++){
-		pthread_create(&cid,NULL,&picker,NULL);
+		pthread_create(&pid,NULL,&picker,NULL);
 	}
 
-    for(int k = 0; k < packerThreads; j++){
-		pthread_create(&cid,NULL,&packer,NULL);
+    for(int k = 0; k < packerThreads; k++){
+		pthread_create(&pid,NULL,&packer,NULL);
 	}
 
-    // Wait for threads?
+    //Restocking thread (only one)
+    pthread_create(&pid,NULL,&restock_inventory,NULL);
+
+    // Wait/Join for threads?
 
     return 0;
 }
-

@@ -40,6 +40,8 @@ typedef struct{
     int quantity;
 } RestockShipment;
 
+bool validateOrder(Order* order);
+
 void decrementInventory (Order order);
 
 void incrementInventory (RestockShipment restockShipment);
