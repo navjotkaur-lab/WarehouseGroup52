@@ -1,6 +1,8 @@
 #ifndef INVENTORY_H
 #define INVENTORY_H
 
+#include <stdbool.h>
+
 #define MAX_DESC 64
 #define MAX_CATEG 16
 
@@ -40,13 +42,16 @@ typedef struct{
     int quantity;
 } RestockShipment;
 
+int loadInventory(const char *filename);
+
 bool validateOrder(Order* order);
 
-void decrementInventory (Order order);
+int decrementInventory(Order order);
 
-void incrementInventory (RestockShipment restockShipment);
+int incrementInventory(RestockShipment restockShipment);
 
 Item getItem(int id);
 
+void freeInventory(void);
 
 #endif
