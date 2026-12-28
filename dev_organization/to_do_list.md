@@ -8,6 +8,6 @@
 6. Finish warehouse.c (remember to check comments about things to decide)
 7. Finish supplier.c
 
-Bootstrap program: create message queue.
+Bootstrap program: create message queue
 
 Last task: Remove dev_organization folder. This is only for our own organization during development. Remember to organize files as described on the doc.

@@ -9,10 +9,8 @@
 #include <unistd.h>
 #include <sys/types.h>
 
-#define MAX_QUEUE_CAPACITY 10
-
 typedef struct {
-    Order* queue[MAX_QUEUE_CAPACITY];
+    Order** queue;
     
     pthread_mutex_t mutex;
     sem_t empty;
@@ -21,13 +19,17 @@ typedef struct {
     int insertPointer;
     int removePointer;
 
+    int max_queue_capacity;
+
 } OrderQueue;
 
-void init_queue (OrderQueue * q);
+int init_queue (OrderQueue * q, int capacity);
 
 int insert_to_queue(Order * item, OrderQueue * q);
 
 int remove_from_queue(Order ** item, OrderQueue * q);
+
+int destroy_queue (OrderQueue * q);
 
 
 #endif

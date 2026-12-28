@@ -46,7 +46,7 @@ int loadInventory(const char *filename);
 
 bool validateOrder(Order* order);
 
-int decrementInventory(Order order);
+int decrementInventory(Order * order);
 
 int incrementInventory(RestockShipment restockShipment);
 

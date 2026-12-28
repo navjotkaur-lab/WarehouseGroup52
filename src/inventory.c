@@ -7,12 +7,8 @@
 #include <limits.h>
 
 //Idea: use the second writers-readers problem solution
-// For now, I have only "copied" the solution we saw in class
-// But there is a problem -> BUSY waiting! 
-// We need now to modify the logic of the lock to fix it
-// I think we might need a condition variable
 
-// Mutexes, semaphores and condition variables:
+// Mutex and condition variable:
 static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t condition = PTHREAD_COND_INITIALIZER;
 
@@ -176,17 +172,17 @@ static int findItemIndex(int id) {
 }
 
 // Writer
-int decrementInventory(Order order) {
+int decrementInventory(Order * order) {
     writeLock();
 
-    int index = findItemIndex(order.item_id);
+    int index = findItemIndex(order->item_id);
     int fulfilled = -1;
 
     // Modify inventory
-    if (index != -1 && order.quantity > 0) {
+    if (index != -1 && order->quantity > 0) {
 
-        if (inventory[index].stock_level >= order.quantity) {
-            fulfilled = order.quantity;
+        if (inventory[index].stock_level >= order->quantity) {
+            fulfilled = order->quantity;
         } else {
             fulfilled = inventory[index].stock_level;
         }
@@ -226,8 +222,7 @@ int incrementInventory(RestockShipment restockShipment) {
 
 
 //Helper function. Remember that it must be used inside the modify inventory or access inventory part
-
-Item getItem(int id) {
+static Item getItem(int id) {
     for (int i = 0; i < itemCount; i++) {
         if (inventory[i].item_id == id) {
             return inventory[i];
@@ -240,6 +235,7 @@ Item getItem(int id) {
 
     return notFound;
 }
+
 void freeInventory(void) {
     free(inventory);
     inventory = NULL;

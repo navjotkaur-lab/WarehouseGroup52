@@ -22,18 +22,23 @@ void *receiver(void *param){
     
     while (true){
         // todo() -> gets an incoming orders from order.sh
+        current_order = malloc(sizeof(Order));
 
-        //todo() -> Validate order
+        // Validating order
+        if (!validateOrder(current_order)){
+            // todo() -> handle error
+            perror("Order not validated");
+            free(current_order);
+            continue;
+        }
 
         // PUTTING ORDER into pending order queue (producer)
-
-        sem_wait(&pending_orders_queue.full);
-		pthread_mutex_lock(&pending_orders_queue.mutex);
-
-        insert_to_queue(current_order, &pending_orders_queue);
-
-        pthread_mutex_unlock(&pending_orders_queue.mutex);
-		sem_post(&pending_orders_queue.empty);
+        if (insert_to_queue(current_order, &pending_orders_queue)!= 0){
+            // todo() -> error handling
+            perror("Inserting to pending_orders_queue");
+            free(current_order);
+            continue;
+        }
         
     }
 
@@ -45,31 +50,24 @@ void *picker(void *param){
     
     while (true){
         //GETTING ORDER from pending orders queue (consumer)
-        sem_wait(&pending_orders_queue.empty);
-        pthread_mutex_lock(&pending_orders_queue.mutex);
+        if (remove_from_queue(&current_order, &pending_orders_queue)!= 0){
+            // todo() -> error handling
+            perror("Removing from pending_orders_queue");
+            continue;
+        }
 
-        // current order now stores the order that is going to the packing queue
-        remove_from_queue(&current_order, &pending_orders_queue);
+        current_order->stage = PICKING;
 
-        pthread_mutex_unlock(&pending_orders_queue.mutex);
-        sem_post(&pending_orders_queue.full);
+        decrementInventory(current_order); // todo() -> Should I handle errors here? 
 
-
-        // todo()-> decrement_inventory
-
-         // Should sleep be inside or outside the mutex???
-         // Outside
         sleep((rand() % 3) + 1); //random duration from 1 to 3
 
-
         // PUTTING ORDER into packing queue (producer)
-        sem_wait(&packing_queue.full);
-		pthread_mutex_lock(&packing_queue.mutex);
-
-        insert_to_queue(current_order, &packing_queue);
-
-        pthread_mutex_unlock(&packing_queue.mutex);
-		sem_post(&packing_queue.empty);
+        if (insert_to_queue(current_order, &packing_queue)!= 0){
+            // todo() -> error handling
+            perror("Inserting to packing_queue");
+            free(current_order);
+        }
     }
 }
 
@@ -79,43 +77,48 @@ void *packer(void *param){
     
     while (true){
         //GETTING ORDER from pending orders queue (consumer)
-        sem_wait(&packing_queue.empty);
-        pthread_mutex_lock(&packing_queue.mutex);
+        if (remove_from_queue(&current_order, &packing_queue)!= 0){
+            // todo() -> error handling
+            perror("Removing from packing queue");
+            continue;
+        }
 
-        // current order now stores the order that is going to the packing queue
-        remove_from_queue(&current_order, &packing_queue);
+        current_order->stage = PACKING;
 
-        pthread_mutex_unlock(&packing_queue.mutex);
-        sem_post(&packing_queue.full);
-
-
-        // Should sleep be inside or outside the mutex???
         sleep((rand() % 3) + 1); //random duration from 1 to 3
+
+        current_order->stage = SHIPPED;
+
+        //todo() -> add it to orders.log
+
+        free(current_order);
     }
 }
 
 // This thread is responsible for getting restock requests from the IPC that comes from the suppliers
 void *restock_inventory (void *param){
+    // Blocking mode, so no busy waiting
     mqd_t mq = mq_open(RESTOCK_QUEUE_NAME, O_RDONLY);
 
     if (mq == (mqd_t)-1) {
         //todo() -> handle errors
         perror("mq_open");
+        return NULL; 
     }
 
     while (true){
         RestockShipment restock;
-        if (receive_restock(mq, &shipment)==-1){
+        if (receive_restock(mq, &restock)==-1){
             perror("mq_receive"); //Should this actually be an error?
             continue;
         }
 
-        //todo() -> restock
+        incrementInventory(restock); // todo() -> Should the errors be handled here or in the inventory?
     }
 
     if (mq_close(mq) == -1) {
         perror("mq_close");
-        return -1;
+        return NULL;
     }
 }
 
@@ -123,6 +126,8 @@ int main(int argc, char *argv[]){
     // First argv is receiver thread pool size
     // Second argv is picker thread pool size
     // Third argv is packers thread pool size
+    // Fourth argv is the max queue capacity
+    // Fifth argv is the inventory file
 
     if (argc != 4){
 
@@ -135,33 +140,52 @@ int main(int argc, char *argv[]){
     int receiverThreads = atoi(argv[1]);
     int pickerThreads = atoi(argv[2]);
     int packerThreads = atoi(argv[3]);
+    int queueCapacity = atoi(argv[4])
+    char* filename = argv[5];
 
     // Uncomment for "full ramdomness"
     //srand(time(0));
-
-    init_queue(&pending_orders_queue);
-    init_queue(&packing_queue);
+    loadInventory(filename); // todo() ->  error handling
+    init_queue(&pending_orders_queue, queueCapacity); //todo()-> error handling
+    init_queue(&packing_queue, queueCapacity); // todo() -> error handling
 
     //Create threads
-
-    pthread_t pid;
+    pthread_t pid_receiver[receiverThreads];
+    pthread_t pid_picker[pickerThreads];
+    pthread_t pid_packer[packerThreads];
 
 	for(int i = 0; i < receiverThreads; i++){
-		pthread_create(&pid,NULL,&receiver,NULL);
+		pthread_create(&pid_receiver[i],NULL,&receiver,NULL);
 	}
 
 	for(int j = 0; j < pickerThreads; j++){
-		pthread_create(&pid,NULL,&picker,NULL);
+		pthread_create(&pid_picker[i],NULL,&picker,NULL);
 	}
 
     for(int k = 0; k < packerThreads; k++){
-		pthread_create(&pid,NULL,&packer,NULL);
+		pthread_create(&pid_packer[i],NULL,&packer,NULL);
 	}
 
     //Restocking thread (only one)
-    pthread_create(&pid,NULL,&restock_inventory,NULL);
+    pthread_t pid_restoking;
 
-    // Wait/Join for threads?
+    pthread_create(&pid_restoking,NULL,&restock_inventory,NULL);
+
+    // Join for threads
+
+    for(int i = 0; i < receiverThreads; i++){
+		pthread_join(pid_receiver[i],NULL);
+	}
+
+	for(int j = 0; j < pickerThreads; j++){
+		pthread_join(pid_picker[i],NULL);
+	}
+
+    for(int k = 0; k < packerThreads; k++){
+		pthread_join(pid_packer[i],NULL);
+	}
+
+    pthread_join(pid_restoking, NULL);
 
     return 0;
 }
