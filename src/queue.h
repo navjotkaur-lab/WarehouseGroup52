@@ -31,5 +31,4 @@ int remove_from_queue(Order ** item, OrderQueue * q);
 
 int destroy_queue (OrderQueue * q);
 
-
 #endif

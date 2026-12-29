@@ -10,10 +10,10 @@
 // Must communicate with warehouse process through a named FIFO or message queue)
 
 int main(int argc, char *argv[]){
-    // First argv is the number of the supplier
+    // First argv is the id of the supplier
+    // Second argv is the config file
     
-    if (argc != 2){
-
+    if (argc != 3){
         // todo()-> handle errors as specified in the doc
         perror("Wrong number of arguments");
 
@@ -21,9 +21,10 @@ int main(int argc, char *argv[]){
     }
     
     int supplier_id = atoi(argv[1]);
+    char* filename = argv[2];
 
     //Read supplier_id.conf file
-    read_config_file(supplier_id);
+    read_config_file(filename);
 
     mqd_t mq = mq_open(RESTOCK_QUEUE_NAME, O_WRONLY);
 
@@ -44,7 +45,7 @@ int main(int argc, char *argv[]){
     return 0;
 }
 
-int read_config_file(int id){
+int read_config_file(const char * filename){
 
     char path[256];
     snprintf(path, sizeof(path), "supplier_%d.conf", id);

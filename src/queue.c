@@ -30,6 +30,7 @@ int remove_from_queue(Order ** item, OrderQueue * q){
     pthread_mutex_lock(&q->mutex);
 
 	*item = q->queue[q->removePointer];
+	q->queue[q->removePointer] = NULL;
 	q->removePointer = (q->removePointer + 1) % q->max_queue_capacity;
 
 	pthread_mutex_unlock(&q->mutex);
