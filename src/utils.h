@@ -1,2 +1,13 @@
 #define QUEUE_FULL 1
 #define QUEUE_EMPTY 2
+#define ITEM_NOT_FOUND 3
+#define OUT_OF_STOCK 4
+#define INVALID_QUANTITY 5
+#define FILE_ERROR 7
+#define IPC_ERROR 8
+#define MEMORY_ERROR 9
+#define THREAD_ERROR 10
+#define INVALID_PARAMETER 11
+#define INIT_ERROR 12
+#define SEMAPHORE_ERROR 13
+#define MUTEX_ERROR 14

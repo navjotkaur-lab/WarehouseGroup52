@@ -5,6 +5,8 @@
 
 #define MAX_DESC 64
 #define MAX_CATEG 16
+#define CLIENT_ID_MAX 32
+#define STOP_RESTOCK -1
 
 // Item struct
 typedef struct{
@@ -14,8 +16,6 @@ typedef struct{
     int stock_level;
 
 } Item;
-
-//------------
 
 // Stage of the order enum
 enum Stage{
@@ -27,13 +27,11 @@ enum Stage{
 
 // Order struct
 typedef struct{
-    int client_id;
+    char client_id[CLIENT_ID_MAX];
     int item_id;
     int quantity;
     enum Stage stage;  
 } Order;
-
-//------------
 
 //Restocking shipment struct
 typedef struct{
@@ -41,16 +39,15 @@ typedef struct{
     int item_id;
     int quantity;
 } RestockShipment;
+// a restock with id -1 means stop restocking
 
 int loadInventory(const char *filename);
 
-bool validateOrder(Order* order);
+int validateOrder(Order* order);
 
-int decrementInventory(Order * order);
+int decrementInventory(Order * order, int* fulfilled);
 
 int incrementInventory(RestockShipment restockShipment);
-
-Item getItem(int id);
 
 void freeInventory(void);
 

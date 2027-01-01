@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <limits.h>
+#include "utils.h"
 
 //Idea: use the second writers-readers problem solution
 
@@ -69,14 +70,27 @@ static void writeUnlock(void) {
     pthread_mutex_unlock(&mutex);
 }
 
+//Helper function. Remember that it must be used inside the modify inventory or access inventory part
+static Item getItem(int id) {
+    for (int i = 0; i < itemCount; i++) {
+        if (inventory[i].item_id == id) {
+            return inventory[i];
+        }
+    }
 
+    // Return an invalid item if the ID is not found
+    Item notFound = {0};
+    notFound.item_id = -1;
+
+    return notFound;
+}
 
 int loadInventory(const char *filename) {
     FILE *file = fopen(filename, "r");
 
     if (file == NULL) {
         perror("Error opening inventory file");
-        return -1;
+        return  FILE_ERROR;
     }
 
     char line[256];
@@ -88,7 +102,7 @@ int loadInventory(const char *filename) {
     if (fgets(line, sizeof(line), file) == NULL) {
         fprintf(stderr, "Cannot read CSV header\n");
         fclose(file);
-        return -1;
+        return FILE_ERROR;
     }
 
     // Read each item from the CSV file
@@ -107,7 +121,7 @@ int loadInventory(const char *filename) {
             fprintf(stderr, "Invalid CSV row: %s\n", line);
             free(items);
             fclose(file);
-            return -1;
+            return FILE_ERROR;
         }
 
         // Allocate memory for one more item
@@ -117,7 +131,7 @@ int loadInventory(const char *filename) {
             perror("Memory allocation failed");
             free(items);
             fclose(file);
-            return -1;
+            return MEMORY_ERROR;
         }
 
         items = temp;
@@ -129,7 +143,7 @@ int loadInventory(const char *filename) {
         perror("Error reading inventory file");
         free(items);
         fclose(file);
-        return -1;
+        return FILE_ERROR;
     }
 
     fclose(file);
@@ -138,21 +152,30 @@ int loadInventory(const char *filename) {
     inventory = items;
     itemCount = count;
 
-    return itemCount;
+    return 0;
 }
 
 //Reader
 
-bool validateOrder(Order* order) {
+int validateOrder(Order* order) {
     readLock();
 
-    bool valid = false;
+    int valid = 0;
 
-    if (order != NULL && order->quantity > 0) {
+    if (order == NULL){
+        valid = INVALID_PARAMETER;
+    }
+    else if (order->quantity <=0){
+        valid = INVALID_QUANTITY;
+    }
+    else{
         Item item = getItem(order->item_id);
 
-        if (item.item_id != -1 && item.stock_level > 0) {
-            valid = true;
+        if (item.item_id == -1){
+            valid = ITEM_NOT_FOUND;
+        }
+        else if (item.stock_level <= 0){
+            valid = OUT_OF_STOCK;
         }
     }
 
@@ -172,27 +195,40 @@ static int findItemIndex(int id) {
 }
 
 // Writer
-int decrementInventory(Order * order) {
+int decrementInventory(Order * order, int* fulfilled) {
+    if (order == NULL){
+        return INVALID_PARAMETER;
+    }
+    
     writeLock();
 
     int index = findItemIndex(order->item_id);
-    int fulfilled = -1;
+    int code = 0;
+    *fulfilled = 0;
 
     // Modify inventory
-    if (index != -1 && order->quantity > 0) {
-
+    if (index == -1){
+        code = ITEM_NOT_FOUND;
+    }
+    else if (order->quantity<=0){
+        code = INVALID_QUANTITY;
+    }
+    else if (inventory[index].stock_level <= 0){
+        code = OUT_OF_STOCK;
+    }
+    else {
         if (inventory[index].stock_level >= order->quantity) {
-            fulfilled = order->quantity;
+            *fulfilled = order->quantity;
         } else {
-            fulfilled = inventory[index].stock_level;
+            *fulfilled = inventory[index].stock_level;
         }
 
-        inventory[index].stock_level -= fulfilled;
+        inventory[index].stock_level -= *fulfilled;
     }
 
     writeUnlock();
 
-    return fulfilled;
+    return code;
 }
 
 // Writer
@@ -200,40 +236,29 @@ int incrementInventory(RestockShipment restockShipment) {
     writeLock();
 
     int index = findItemIndex(restockShipment.item_id);
-    int result = -1;
+    int code = -1;
 
     // Modify inventory
-    if (index != -1 && restockShipment.quantity > 0) {
+    if(index == -1){
+        code = ITEM_NOT_FOUND;
+    }
+    else if (restockShipment.quantity<= 0){
+        code = INVALID_QUANTITY;
+    }
+    else {
+        if (restockShipment.quantity <= INT_MAX - inventory[index].stock_level) {
 
-        if (restockShipment.quantity <=
-            INT_MAX - inventory[index].stock_level) {
-
-            inventory[index].stock_level +=
-                restockShipment.quantity;
-
-            result = 0;
+            inventory[index].stock_level += restockShipment.quantity;
+            code = 0;
+        }
+        else{
+            code = MEMORY_ERROR;
         }
     }
 
     writeUnlock();
 
-    return result;
-}
-
-
-//Helper function. Remember that it must be used inside the modify inventory or access inventory part
-static Item getItem(int id) {
-    for (int i = 0; i < itemCount; i++) {
-        if (inventory[i].item_id == id) {
-            return inventory[i];
-        }
-    }
-
-    // Return an invalid item if the ID is not found
-    Item notFound = {0};
-    notFound.item_id = -1;
-
-    return notFound;
+    return code;
 }
 
 void freeInventory(void) {

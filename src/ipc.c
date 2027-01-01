@@ -1,4 +1,6 @@
 #include "ipc.h"
+#include "utils.h"
+#include <stdio.h>
 
 int init_msg_queue(){
     struct mq_attr attr;
@@ -10,30 +12,40 @@ int init_msg_queue(){
     mqd_t mq = mq_open(RESTOCK_QUEUE_NAME, O_CREAT | O_EXCL | O_RDWR, 0660, &attr);
     if (mq == (mqd_t) -1) {
         //todo!()-> handle errors correctly
-        perror("mq_open");
-        return 1;
+        perror("mq_open failed");
+        return IPC_ERROR;
     }
 
     if (mq_close(mq) == -1) {
-        perror("mq_close");
-        return -1;
+        perror("mq_close failed");
+        return IPC_ERROR;
     }
 
     return 0;
 }
 int send_restock (mqd_t msg_queue, RestockShipment restock){
-    return mq_send(msg_queue, (const char *)&restock, sizeof(RestockShipment), 0);
+    
+    if (mq_send(msg_queue, (const char *)&restock, sizeof(RestockShipment), 0) == -1){
+        perror("mq_send failed");
+        return IPC_ERROR;
+    }
+    
+    return 0;
 }
 
 int receive_restock(mqd_t msg_queue, RestockShipment * restock){
-    return mq_receive(msg_queue, (char *)restock, sizeof(RestockShipment), NULL);
+    if (mq_receive(msg_queue, (char *)restock, sizeof(RestockShipment), NULL)==-1){
+        perror("mq_receive failed");
+        return IPC_ERROR;
+    }
+
+    return 0;
 }
 
 int unlink_msg_queue() {
     if (mq_unlink(RESTOCK_QUEUE_NAME) == -1) {
-        // todo()-> handle errors correctly
-        perror("mq_unlink");
-        return 1;
+        perror("mq_unlink failed");
+        return IPC_ERROR;
     }
 
     return 0;

@@ -11,3 +11,5 @@ Important design choice: We are prioritazing modularity! (syncronization is deco
 4. Shutdown start when SIGTERM is received. The shutdown should be "graceful"
 
     - warehouse.c -> first stop the receiver, then packers and pickers only stop once queues are empty.
+
+NOTE: restock id cannot be negative (remember to check)
