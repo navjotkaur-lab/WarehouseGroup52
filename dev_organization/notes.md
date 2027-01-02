@@ -12,4 +12,14 @@ Important design choice: We are prioritazing modularity! (syncronization is deco
 
     - warehouse.c -> first stop the receiver, then packers and pickers only stop once queues are empty.
 
+    We use an atomic variable for the bool running, which stop the receivers. Once we join all receiver, we send a stop message (a NULL order) for each picker thread. Then, the same for packers once we join all pickers. We need to do this otherwise the threads might get stuck in the semaphore.
+    To stop the restock, once the main receives the SIGTERM, we send a stop message through the message queue (to solve the same problem as before, might get stuch waiting for restock). The stop message uses id = -1, so the supplier must be sure it doesn't have an id < 0.
+    We chose to wait for SIGTERM in the main. Another option was to use a signal handler. However, sending a message through the message queue is not safe/recomended to do inside a signal handler. So, we choose the first option.
+
+    - supplier.c -> very simple, there is only one thread, start shutdown when SIGTERM is received.
+
 NOTE: restock id cannot be negative (remember to check)
+
+5. Suppliers are not multithreaded. Easier to handle shutdown.
+
+    How does restock works? A loop that checks the next deadline and delivers. (initial idea was creating a thread for each restock type)

@@ -1,6 +1,7 @@
 #include "ipc.h"
 #include "utils.h"
 #include <stdio.h>
+#include <errno.h>
 
 int init_msg_queue(){
     struct mq_attr attr;
@@ -26,6 +27,9 @@ int init_msg_queue(){
 int send_restock (mqd_t msg_queue, RestockShipment restock){
     
     if (mq_send(msg_queue, (const char *)&restock, sizeof(RestockShipment), 0) == -1){
+        if (errno == EAGAIN){
+            return QUEUE_FULL;
+        }
         perror("mq_send failed");
         return IPC_ERROR;
     }
@@ -34,10 +38,19 @@ int send_restock (mqd_t msg_queue, RestockShipment restock){
 }
 
 int receive_restock(mqd_t msg_queue, RestockShipment * restock){
-    if (mq_receive(msg_queue, (char *)restock, sizeof(RestockShipment), NULL)==-1){
-        perror("mq_receive failed");
-        return IPC_ERROR;
-    }
+
+    do{
+        if (mq_receive(msg_queue, (char *)restock, sizeof(RestockShipment), NULL)==-1){
+            if (errno == EINTR){
+                continue;
+            }
+            perror("mq_receive failed");
+            return IPC_ERROR;
+        }
+        else{
+            break;
+        }
+    }while(true);
 
     return 0;
 }

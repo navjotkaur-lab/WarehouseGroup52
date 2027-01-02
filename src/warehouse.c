@@ -134,9 +134,6 @@ void *restock_inventory (void *param){
     while (true){
         RestockShipment restock;
         if (receive_restock(mq, &restock)!=0){
-            if (errno == EINTR){
-                continue;
-            }
             break;
         }
 
@@ -177,7 +174,7 @@ int main(int argc, char *argv[]){
     int exit_code = 0;
 
     if (argc != 6){
-        fprintf(stderr, "Wrong number of arguments");
+        fprintf(stderr, "Wrong number of arguments \n");
         return INVALID_PARAMETER;
     }
 
@@ -185,25 +182,25 @@ int main(int argc, char *argv[]){
 
     int receiverThreads = atoi(argv[1]);
     if (receiverThreads <= 0){
-        fprintf(stderr, "Invalid number of threads");
+        fprintf(stderr, "Invalid number of threads \n");
         return INVALID_PARAMETER;
     }
 
     int pickerThreads = atoi(argv[2]);
     if (pickerThreads <= 0){
-        fprintf(stderr, "Invalid number of threads");
+        fprintf(stderr, "Invalid number of threads \n");
         return INVALID_PARAMETER;
     }
 
     int packerThreads = atoi(argv[3]);
     if (packerThreads <= 0){
-        fprintf(stderr, "Invalid number of threads");
+        fprintf(stderr, "Invalid number of threads \n");
         return INVALID_PARAMETER;
     }
 
     int queueCapacity = atoi(argv[4]);
     if (queueCapacity <= 0){
-        fprintf(stderr, "Invalid queue capacity");
+        fprintf(stderr, "Invalid queue capacity \n");
         return INVALID_PARAMETER;
     }
 
